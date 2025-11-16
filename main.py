@@ -6,6 +6,8 @@ import matplotlib.pyplot as plt
 from numpy.random import uniform
 import pdb
 
+piece_size = 100
+
 def show_image(title, image):
     image = cv.resize(image, (0, 0), fx=0.5, fy=0.5)
     cv.imshow(title, image)
@@ -97,8 +99,8 @@ def extrage_careu(image):
                 top_right = possible_top_right
                 bottom_left = possible_bottom_left
 
-    width = 16 * 100
-    height = 16 * 100
+    width = 16 * piece_size
+    height = 16 * piece_size
 
     # cv.circle(image_copy, tuple(top_left), 20, (0, 0, 255), -1)
     # cv.circle(image_copy, tuple(top_right), 20, (0, 0, 255), -1)
@@ -115,13 +117,63 @@ def extrage_careu(image):
     # result = cv.cvtColor(result, cv.COLOR_GRAY2BGR)
 
     return result
-for i in range(1, 6):
+
+def extrage_piesa(x, y, image, margin = 0):
+    piesa = image[(x * piece_size) + margin : ((x + 1) * piece_size) - margin, (y * piece_size) + margin : ((y + 1) * piece_size) - margin]
+    return piesa
+
+def get_diff_coords(last_image, image):
+    # print(last_image.shape)
+    rez = []
+    diff_image = cv.absdiff(last_image, image)
+    diff_image = cv.cvtColor(diff_image, cv.COLOR_BGR2GRAY)
+    _, diff_image = cv.threshold(diff_image, 50, 255, cv.THRESH_BINARY)
+    for x in range(16):
+        for y in range(16):
+            piesa = extrage_piesa(x, y, diff_image)
+            # print(piesa.shape)
+            # show_image("test", piesa)
+            med = np.average(piesa)
+            # print(med)
+            if med > 70:
+                rez.append((x, y))
+    show_image("test", diff_image)
+    return rez
+
+
+
+for i in range(2, 6):
     for j in range(21):
         img = cv.imread(f"./antrenare/{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{j:2}'])}.jpg")
-        # img = cv.resize(img, (1200, 1600))
-        show_image("test", extrage_careu(img))
-        # extrage_careu(img)
-#
-# img = cv.imread(f"./antrenare/1_00.jpg")
-# show_image("test", img)
-# extrage_careu(img)
+        img = extrage_careu(img)
+        show_image("test", img)
+
+        if j != 0:
+            coords = get_diff_coords(last_img, img)
+            print(coords)
+
+        last_img = img.copy()
+        # for x in range(16):
+        #     for y in range(16):
+        #         piesa = extrage_piesa(x, y, img)
+        #         show_image("test", piesa)
+exit(0)
+
+
+img = cv.imread("./antrenare/1_00.jpg")
+img = extrage_careu(img)
+img = cv.cvtColor(img, cv.COLOR_BGR2GRAY)
+_, img = cv.threshold(img, 80, 255, cv.THRESH_BINARY)
+show_image("test", img)
+for i in range(24):
+    roi = cv.selectROI("select roi", img, False)
+    cropped_img = img[int(roi[1]):int(roi[1]+roi[3]), int(roi[0]):int(roi[0]+roi[2])]
+    # cropped_img = cv.cvtColor(cropped_img, cv.COLOR_BGR2GRAY)
+    # _, cropped_img = cv.threshold(cropped_img, 65, 255, cv.THRESH_BINARY)
+    cv.imwrite(f"template_{i}.png", cropped_img)
+
+for x in range(16):
+    for y in range(16):
+        piesa = extrage_piesa(x, y, img)
+        show_image("test", piesa)
+exit(0)
