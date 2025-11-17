@@ -1,5 +1,6 @@
 import cv2 as cv
 import numpy as np
+import params
 import os
 import glob
 import matplotlib.pyplot as plt
@@ -185,10 +186,10 @@ def match_shape(image):
 
         res.append(max_val)
     return res.index(max(res))
-
 def match_color(image):
     frame_hsv = cv.cvtColor(image, cv.COLOR_BGR2HSV)
     res = []
+    global ok
     for i in range(6):
         (l_h, l_s, l_v, u_h, u_s, u_v) = hsv_color_filters[i]
 
@@ -215,14 +216,16 @@ def process_differences(last_image, image):
         print(diff[0] + 1, chr(65 + diff[1]), sep="", end=" ")
         print(shape_index + 1, index_to_color[color_index], sep="")
 
-for i in range(1, 6):
-    for j in range(21):
-        img = cv.imread(f"./antrenare/{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{j:2}'])}.jpg")
+for i in range(1, params.No_of_games + 1):
+    for j in range(params.game_length + 1):
+        img = cv.imread(f"{params.data_dir}{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{j:2}'])}.jpg")
         img = extrage_careu(img)
+        if img is None:
+            continue
 
         if j != 0:
-            cv.imshow(f"./antrenare/{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{(j-1):2}'])}.jpg", cv.resize(last_img, (0, 0), fx=0.5, fy=0.5))
-            cv.imshow(f"./antrenare/{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{j:2}'])}.jpg", cv.resize(img, (0, 0), fx=0.5, fy=0.5))
+            # cv.imshow(f"{params.data_dir}{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{(j-1):2}'])}.jpg", cv.resize(last_img, (0, 0), fx=0.5, fy=0.5))
+            cv.imshow(f"{params.data_dir}{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{j:2}'])}.jpg", cv.resize(img, (0, 0), fx=0.5, fy=0.5))
             cv.waitKey(0)
             cv.destroyAllWindows()
             # coords = get_diff_coords(last_img, img)
