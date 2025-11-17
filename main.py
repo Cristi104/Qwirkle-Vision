@@ -6,7 +6,31 @@ import matplotlib.pyplot as plt
 from numpy.random import uniform
 import pdb
 
+
 piece_size = 100
+templates = [cv.imread(f"template_{x}.png", cv.IMREAD_COLOR_BGR) for x in range(6)]
+hsv_color_filters = [
+    (0, 140, 145, 25, 240, 215),
+    (20, 80, 150, 80, 255, 255),
+    (60, 140, 70, 100, 255, 255),
+    (70, 0, 100, 140, 90, 255),
+    (90, 190, 0, 135, 255, 255),
+    (115, 20, 0, 255, 255, 255)
+]
+circle_index = 0
+clover_index = 1
+romb_index = 2
+square_index = 3
+four_star_index = 4
+eight_star_index = 5
+
+orange_index = 0
+yellow_index = 1
+green_index = 2
+white_index = 3
+blue_index = 4
+red_index = 5
+index_to_color = {orange_index:"O", yellow_index:"Y", green_index:"G", white_index:"W", blue_index:"B", red_index:"R"}
 
 def show_image(title, image):
     image = cv.resize(image, (0, 0), fx=0.5, fy=0.5)
@@ -119,12 +143,25 @@ def extrage_careu(image):
     return result
 
 def extrage_piesa(x, y, image, margin = 0):
-    piesa = image[(x * piece_size) + margin : ((x + 1) * piece_size) - margin, (y * piece_size) + margin : ((y + 1) * piece_size) - margin]
+    minx = (x * piece_size) + margin
+    if minx < 0:
+        minx = 0
+    maxx = ((x + 1) * piece_size) - margin
+    if maxx > 16 * piece_size:
+        maxx = 16 * piece_size
+    miny = (y * piece_size) + margin
+    if miny < 0:
+        miny = 0
+    maxy = ((y + 1) * piece_size) - margin
+    if maxy > 16 * piece_size:
+        maxy = 16 * piece_size
+
+    piesa = image[minx:maxx, miny:maxy]
     return piesa
 
 def get_diff_coords(last_image, image):
     # print(last_image.shape)
-    rez = []
+    res = []
     diff_image = cv.absdiff(last_image, image)
     diff_image = cv.cvtColor(diff_image, cv.COLOR_BGR2GRAY)
     _, diff_image = cv.threshold(diff_image, 50, 255, cv.THRESH_BINARY)
@@ -136,21 +173,61 @@ def get_diff_coords(last_image, image):
             med = np.average(piesa)
             # print(med)
             if med > 70:
-                rez.append((x, y))
-    show_image("test", diff_image)
-    return rez
+                res.append((x, y))
+    # show_image("test", diff_image)
+    return res
+
+def match_shape(image):
+    res = []
+    for template in templates:
+        match = cv.matchTemplate(image, template, cv.TM_CCOEFF)
+        min_val, max_val, min_loc, max_loc = cv.minMaxLoc(match)
+
+        res.append(max_val)
+    return res.index(max(res))
+
+def match_color(image):
+    frame_hsv = cv.cvtColor(image, cv.COLOR_BGR2HSV)
+    res = []
+    for i in range(6):
+        (l_h, l_s, l_v, u_h, u_s, u_v) = hsv_color_filters[i]
+
+        l = np.array([l_h, l_s, l_v])
+        u = np.array([u_h, u_s, u_v])
+        mask_table_hsv = cv.inRange(frame_hsv, l, u)
+
+        result = cv.bitwise_and(image, image, mask=mask_table_hsv)
+        result = cv.cvtColor(result, cv.COLOR_BGR2GRAY)
+        _, result = cv.threshold(result, 30, 255, cv.THRESH_BINARY)
+        # print(result.shape)
+        res.append(np.average(result))
+    return res.index(max(res))
 
 
+def process_differences(last_image, image):
+    diffs = get_diff_coords(last_image, image)
 
-for i in range(2, 6):
+    for diff in diffs:
+        piesa = extrage_piesa(diff[0], diff[1], image, -20)
+        # print(piesa.shape, diff)
+        shape_index = match_shape(piesa)
+        color_index = match_color(piesa)
+        print(diff[0] + 1, chr(65 + diff[1]), sep="", end=" ")
+        print(shape_index + 1, index_to_color[color_index], sep="")
+
+for i in range(1, 6):
     for j in range(21):
         img = cv.imread(f"./antrenare/{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{j:2}'])}.jpg")
         img = extrage_careu(img)
-        show_image("test", img)
 
         if j != 0:
-            coords = get_diff_coords(last_img, img)
-            print(coords)
+            cv.imshow(f"./antrenare/{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{(j-1):2}'])}.jpg", cv.resize(last_img, (0, 0), fx=0.5, fy=0.5))
+            cv.imshow(f"./antrenare/{i}_{''.join([(x if x.isnumeric() else '0') for x in f'{j:2}'])}.jpg", cv.resize(img, (0, 0), fx=0.5, fy=0.5))
+            cv.waitKey(0)
+            cv.destroyAllWindows()
+            # coords = get_diff_coords(last_img, img)
+            # print(coords)
+            process_differences(last_img, img)
 
         last_img = img.copy()
         # for x in range(16):
